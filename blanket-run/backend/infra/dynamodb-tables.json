@@ -1,0 +1,51 @@
+{
+  "_comment": "Reference table defs — not auto-deployed. Create via `aws dynamodb create-table --cli-input-json file://infra/<name>.json`, or translate into your Amplify/CDK/SAM template. On-demand billing per the plan's section 4.5 (no capacity planning needed for a 4-day hackathon).",
+
+  "Bundles": {
+    "TableName": "BlanketRun-Bundles",
+    "BillingMode": "PAY_PER_REQUEST",
+    "AttributeDefinitions": [
+      { "AttributeName": "bundleId", "AttributeType": "S" },
+      { "AttributeName": "collectionPointId", "AttributeType": "S" },
+      { "AttributeName": "requestId", "AttributeType": "S" }
+    ],
+    "KeySchema": [{ "AttributeName": "bundleId", "KeyType": "HASH" }],
+    "GlobalSecondaryIndexes": [
+      {
+        "IndexName": "byCollectionPoint",
+        "KeySchema": [{ "AttributeName": "collectionPointId", "KeyType": "HASH" }],
+        "Projection": { "ProjectionType": "ALL" }
+      },
+      {
+        "IndexName": "byRequest",
+        "KeySchema": [{ "AttributeName": "requestId", "KeyType": "HASH" }],
+        "Projection": { "ProjectionType": "ALL" },
+        "_note": "Required by lib/needsChange.mjs to find bundles affected by a request edit. requestId is sparse (null until claimed) which is fine — GSIs skip items missing the key."
+      }
+    ]
+  },
+
+  "Requests": {
+    "TableName": "BlanketRun-Requests",
+    "BillingMode": "PAY_PER_REQUEST",
+    "AttributeDefinitions": [
+      { "AttributeName": "requestId", "AttributeType": "S" },
+      { "AttributeName": "shelterId", "AttributeType": "S" }
+    ],
+    "KeySchema": [{ "AttributeName": "requestId", "KeyType": "HASH" }],
+    "GlobalSecondaryIndexes": [
+      {
+        "IndexName": "byShelter",
+        "KeySchema": [{ "AttributeName": "shelterId", "KeyType": "HASH" }],
+        "Projection": { "ProjectionType": "ALL" }
+      }
+    ]
+  },
+
+  "Places": {
+    "TableName": "BlanketRun-Places",
+    "BillingMode": "PAY_PER_REQUEST",
+    "AttributeDefinitions": [{ "AttributeName": "placeId", "AttributeType": "S" }],
+    "KeySchema": [{ "AttributeName": "placeId", "KeyType": "HASH" }]
+  }
+}

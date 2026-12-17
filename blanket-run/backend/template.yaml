@@ -1,0 +1,188 @@
+# SAM template wiring API Gateway HTTP API -> Lambda -> DynamoDB.
+# This is scaffolding, not a tuned production template — verify resource
+# names, memory/timeout sizing, and IAM scoping before relying on it, and
+# check current SAM/CloudFormation syntax against the AWS docs since this
+# was written from memory of the spec, not validated against `sam validate`.
+#
+# Deploy: sam build && sam deploy --guided
+# Local:  sam local start-api  (needs Docker; DynamoDB Local or LocalStack
+#         for the table layer — see section 4.5's "local testing" row)
+
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Blanket Run - Winter Hacks 2026
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 256
+    Environment:
+      Variables:
+        BUNDLES_TABLE: !Ref BundlesTable
+        REQUESTS_TABLE: !Ref RequestsTable
+        PLACES_TABLE: !Ref PlacesTable
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"] # tighten to the Amplify domain before the demo
+        AllowMethods: ["GET", "POST", "PUT", "OPTIONS"]
+        AllowHeaders: ["content-type", "authorization"]
+
+  # --- Bundles ---
+  ListBundlesFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/bundles.list
+      CodeUri: .
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles, Method: GET } }
+
+  CreateBundleFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/bundles.create
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles, Method: POST } }
+
+  ClaimBundleFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/claimBundle.handler
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/claim, Method: POST } }
+
+  ReleaseBundleFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/bundleActions.release
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/release, Method: POST } }
+
+  BundleStatusFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/bundleActions.updateStatus
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/status, Method: POST } }
+
+  MyPickupsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/bundleActions.myPickups
+      CodeUri: .
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /me/pickups, Method: GET } }
+
+  # --- Requests ---
+  ListRequestsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/requests.list
+      CodeUri: .
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref RequestsTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests, Method: GET } }
+
+  CreateRequestFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/requests.create
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests, Method: POST } }
+
+  UpdateRequestFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/requests.update
+      CodeUri: .
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests/{id}, Method: PUT } }
+
+  # --- Places ---
+  ListPlacesFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/places.list
+      CodeUri: .
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref PlacesTable }
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /places, Method: GET } }
+
+  # --- Tables (on-demand per section 4.5) ---
+  BundlesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-Bundles
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: bundleId, AttributeType: S }
+        - { AttributeName: collectionPointId, AttributeType: S }
+        - { AttributeName: requestId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: bundleId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byCollectionPoint
+          KeySchema: [{ AttributeName: collectionPointId, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+        - IndexName: byRequest
+          KeySchema: [{ AttributeName: requestId, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-Requests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: requestId, AttributeType: S }
+        - { AttributeName: shelterId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: requestId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byShelter
+          KeySchema: [{ AttributeName: shelterId, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+
+  PlacesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-Places
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: placeId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: placeId, KeyType: HASH }
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the HTTP API
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
