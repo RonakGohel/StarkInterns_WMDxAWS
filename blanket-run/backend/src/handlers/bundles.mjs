@@ -44,7 +44,7 @@ export const create = withErrorHandling(async (event) => {
     quantity: body.quantity,
     status: "AVAILABLE",
     claimedBy: null,
-    requestId: null,
+    // requestId omitted
     claimId: null,
     needsReview: false,
     createdAt: now,

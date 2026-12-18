@@ -196,6 +196,7 @@ Resources:
         - { AttributeName: bundleId, AttributeType: S }
         - { AttributeName: collectionPointId, AttributeType: S }
         - { AttributeName: requestId, AttributeType: S }
+        - { AttributeName: claimedBy, AttributeType: S }
       KeySchema:
         - { AttributeName: bundleId, KeyType: HASH }
       GlobalSecondaryIndexes:
@@ -204,6 +205,9 @@ Resources:
           Projection: { ProjectionType: ALL }
         - IndexName: byRequest
           KeySchema: [{ AttributeName: requestId, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+        - IndexName: byClaimedBy
+          KeySchema: [{ AttributeName: claimedBy, KeyType: HASH }]
           Projection: { ProjectionType: ALL }
 
   RequestsTable:

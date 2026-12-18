@@ -1,9 +1,13 @@
 // POST /bundles/{id}/release   — volunteer gives a claim back
 // POST /bundles/{id}/status    — mark PICKED_UP or DELIVERED
 // GET  /me/pickups             — a volunteer's current claims (incl. needsReview)
-import { UpdateCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLES } from "../lib/ddb.mjs";
+import { TransactWriteItemsCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { marshall } from "@aws-sdk/util-dynamodb";
+import { GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { ddb, TABLES, INDEXES } from "../lib/ddb.mjs";
 import { ok, err, parseBody, withErrorHandling } from "../lib/http.mjs";
+
+const rawClient = new DynamoDBClient({});
 
 const ALLOWED_TRANSITIONS = {
   CLAIMED: ["PICKED_UP"],
@@ -14,27 +18,41 @@ export const release = withErrorHandling(async (event) => {
   const bundleId = event.pathParameters?.id;
   if (!bundleId) return err(400, "Missing bundle id in path");
 
+  const bundleRes = await ddb.send(new GetCommand({ TableName: TABLES.BUNDLES, Key: { bundleId } }));
+  const bundle = bundleRes.Item;
+  if (!bundle) return err(404, "Bundle not found");
+  if (bundle.status !== "CLAIMED") return err(409, "Bundle is not claimed.");
+
   const now = new Date().toISOString();
   try {
-    await ddb.send(
-      new UpdateCommand({
-        TableName: TABLES.BUNDLES,
-        Key: { bundleId },
-        UpdateExpression:
-          "SET #status = :available, updatedAt = :now REMOVE claimedBy, requestId, claimId, needsReview",
-        // Only a currently claimed (not yet picked up) bundle can be
-        // released this way — once it's physically picked up, releasing
-        // it needs a human decision, not a status flip.
-        ConditionExpression: "#status = :claimed",
-        ExpressionAttributeNames: { "#status": "status" },
-        ExpressionAttributeValues: { ":available": "AVAILABLE", ":claimed": "CLAIMED", ":now": now },
-      })
-    );
+      await rawClient.send(new TransactWriteItemsCommand({
+          TransactItems: [
+              {
+                  Update: {
+                      TableName: TABLES.BUNDLES,
+                      Key: marshall({ bundleId }),
+                      UpdateExpression: "SET #status = :available, updatedAt = :now REMOVE claimedBy, requestId, claimId, needsReview",
+                      ConditionExpression: "#status = :claimed",
+                      ExpressionAttributeNames: { "#status": "status" },
+                      ExpressionAttributeValues: marshall({ ":available": "AVAILABLE", ":claimed": "CLAIMED", ":now": now })
+                  }
+              },
+              {
+                  Update: {
+                      TableName: TABLES.REQUESTS,
+                      Key: marshall({ requestId: bundle.requestId }),
+                      UpdateExpression: "SET qtyCommitted = qtyCommitted - :qty, updatedAt = :now",
+                      ConditionExpression: "attribute_exists(requestId)",
+                      ExpressionAttributeValues: marshall({ ":qty": bundle.quantity, ":now": now })
+                  }
+              }
+          ]
+      }));
   } catch (e) {
-    if (e.name === "ConditionalCheckFailedException") {
-      return err(409, "Bundle is not in a releasable state (already picked up or not claimed).");
-    }
-    throw e;
+      if (e.name === "TransactionCanceledException") {
+          return err(409, "Bundle could not be released.");
+      }
+      throw e;
   }
 
   return ok({ bundleId, status: "AVAILABLE" });
@@ -61,10 +79,10 @@ export const updateStatus = withErrorHandling(async (event) => {
       new UpdateCommand({
         TableName: TABLES.BUNDLES,
         Key: { bundleId },
-        UpdateExpression: "SET #status = :target, updatedAt = :now",
+        UpdateExpression: "SET #status = :target, updatedAt = :now, needsReview = :false",
         ConditionExpression: "#status = :required",
         ExpressionAttributeNames: { "#status": "status" },
-        ExpressionAttributeValues: { ":target": target, ":required": requiredCurrent, ":now": now },
+        ExpressionAttributeValues: { ":target": target, ":required": requiredCurrent, ":now": now, ":false": false },
         ReturnValues: "ALL_NEW",
       })
     );
@@ -82,12 +100,11 @@ export const myPickups = withErrorHandling(async (event) => {
     event.requestContext?.authorizer?.jwt?.claims?.sub ?? event.queryStringParameters?.volunteerId;
   if (!volunteerId) return err(401, "Could not determine volunteer identity");
 
-  // Scan + filter is fine at hackathon scale; add a GSI on claimedBy if
-  // this needs to scale past a demo.
   const res = await ddb.send(
-    new ScanCommand({
+    new QueryCommand({
       TableName: TABLES.BUNDLES,
-      FilterExpression: "claimedBy = :v",
+      IndexName: INDEXES.BUNDLES_BY_CLAIMED_BY,
+      KeyConditionExpression: "claimedBy = :v",
       ExpressionAttributeValues: { ":v": volunteerId },
     })
   );

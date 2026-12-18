@@ -34,7 +34,7 @@
 
 import { TransactWriteItemsCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { marshall } from "@aws-sdk/util-dynamodb";
-import { GetCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { ulid } from "ulid";
 import { ddb, TABLES } from "../lib/ddb.mjs";
 import { ok, err, parseBody, requireFields, withErrorHandling } from "../lib/http.mjs";
@@ -124,10 +124,19 @@ export const handler = withErrorHandling(async (event) => {
       const requestFailed = reasons[1]?.Code === "ConditionalCheckFailed";
 
       if (bundleFailed) {
+        // Query alternatives: same itemType, AVAILABLE
+        const res = await ddb.send(new ScanCommand({
+            TableName: TABLES.BUNDLES,
+            FilterExpression: "itemType = :type AND #status = :available",
+            ExpressionAttributeNames: { "#status": "status" },
+            ExpressionAttributeValues: { ":type": bundle.itemType, ":available": "AVAILABLE" },
+            Limit: 5
+        }));
         return err(409, "Someone just claimed this bundle.", {
           code: "BUNDLE_ALREADY_CLAIMED",
           suggestSimilar: true,
           itemType: bundle.itemType,
+          alternatives: res.Items
         });
       }
       if (requestFailed) {

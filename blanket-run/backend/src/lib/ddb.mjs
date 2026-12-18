@@ -22,5 +22,6 @@ export const TABLES = {
 export const INDEXES = {
   BUNDLES_BY_COLLECTION_POINT: "byCollectionPoint",
   BUNDLES_BY_REQUEST: "byRequest",
+  BUNDLES_BY_CLAIMED_BY: "byClaimedBy",
   REQUESTS_BY_SHELTER: "byShelter",
 };

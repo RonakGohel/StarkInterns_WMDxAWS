@@ -8,16 +8,16 @@ import { ddb, TABLES } from "../src/lib/ddb.mjs";
 const now = new Date().toISOString();
 
 const collectionPoints = [
-  { placeId: ulid(), type: "collection_point", name: "Koregaon Park Drop-off", address: "Koregaon Park, Pune" },
-  { placeId: ulid(), type: "collection_point", name: "Hinjawadi IT Park Bin", address: "Hinjawadi Phase 1, Pune" },
-  { placeId: ulid(), type: "collection_point", name: "VIT Campus Collection Desk", address: "Kondhwa, Pune" },
+  { placeId: "cp_koregaon", type: "collection_point", name: "Koregaon Park Drop-off", address: "Koregaon Park, Pune" },
+  { placeId: "cp_hinjawadi", type: "collection_point", name: "Hinjawadi IT Park Bin", address: "Hinjawadi Phase 1, Pune" },
+  { placeId: "cp_vit", type: "collection_point", name: "VIT Campus Collection Desk", address: "Kondhwa, Pune" },
 ];
 
 const shelters = [
-  { placeId: ulid(), type: "shelter", name: "Yerwada Night Shelter", address: "Yerwada, Pune", contact: "+91-90000-00001" },
-  { placeId: ulid(), type: "shelter", name: "Shivajinagar Community Shelter", address: "Shivajinagar, Pune", contact: "+91-90000-00002" },
-  { placeId: ulid(), type: "shelter", name: "Pune Station Footpath Outreach", address: "Pune Railway Station", contact: "+91-90000-00003" },
-  { placeId: ulid(), type: "shelter", name: "Wagholi Transit Camp", address: "Wagholi, Pune", contact: "+91-90000-00004" },
+  { placeId: "sh_yerwada", type: "shelter", name: "Yerwada Night Shelter", address: "Yerwada, Pune", contact: "+91-90000-00001" },
+  { placeId: "sh_shivajinagar", type: "shelter", name: "Shivajinagar Community Shelter", address: "Shivajinagar, Pune", contact: "+91-90000-00002" },
+  { placeId: "sh_pune_station", type: "shelter", name: "Pune Station Footpath Outreach", address: "Pune Railway Station", contact: "+91-90000-00003" },
+  { placeId: "sh_wagholi", type: "shelter", name: "Wagholi Transit Camp", address: "Wagholi, Pune", contact: "+91-90000-00004" },
 ];
 
 const itemTypes = ["Blanket", "Jacket", "Sweater", "Sleeping Bag"];
@@ -46,7 +46,7 @@ async function main() {
       quantity: randomQty(),
       status: "AVAILABLE",
       claimedBy: null,
-      requestId: null,
+      // requestId omitted for AVAILABLE bundles
       claimId: null,
       needsReview: false,
       createdAt: now,
