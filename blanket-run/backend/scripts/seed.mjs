@@ -45,9 +45,6 @@ async function main() {
       itemType: itemTypes[i % itemTypes.length],
       quantity: randomQty(),
       status: "AVAILABLE",
-      claimedBy: null,
-      // requestId omitted for AVAILABLE bundles
-      claimId: null,
       needsReview: false,
       createdAt: now,
       updatedAt: now,
