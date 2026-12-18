@@ -5,8 +5,7 @@
 # was written from memory of the spec, not validated against `sam validate`.
 #
 # Deploy: sam build && sam deploy --guided
-# Local:  sam local start-api  (needs Docker; DynamoDB Local or LocalStack
-#         for the table layer — see section 4.5's "local testing" row)
+# Local:  sam local start-api
 
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
@@ -28,7 +27,7 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: ["*"] # tighten to the Amplify domain before the demo
+        AllowOrigins: ["https://starkinterns-wmdxaws.amplify.app", "http://localhost:5173"]
         AllowMethods: ["GET", "POST", "PUT", "OPTIONS"]
         AllowHeaders: ["content-type", "authorization"]
 
@@ -41,7 +40,12 @@ Resources:
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles, Method: GET } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /bundles
+            Method: GET
 
   CreateBundleFn:
     Type: AWS::Serverless::Function
@@ -51,7 +55,12 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles, Method: POST } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /bundles
+            Method: POST
 
   ClaimBundleFn:
     Type: AWS::Serverless::Function
@@ -62,7 +71,12 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
         - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/claim, Method: POST } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: "/bundles/{id}/claim"
+            Method: POST
 
   ReleaseBundleFn:
     Type: AWS::Serverless::Function
@@ -72,7 +86,12 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/release, Method: POST } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: "/bundles/{id}/release"
+            Method: POST
 
   BundleStatusFn:
     Type: AWS::Serverless::Function
@@ -82,7 +101,12 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /bundles/{id}/status, Method: POST } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: "/bundles/{id}/status"
+            Method: POST
 
   MyPickupsFn:
     Type: AWS::Serverless::Function
@@ -92,7 +116,12 @@ Resources:
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /me/pickups, Method: GET } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /me/pickups
+            Method: GET
 
   # --- Requests ---
   ListRequestsFn:
@@ -103,7 +132,12 @@ Resources:
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref RequestsTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests, Method: GET } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /requests
+            Method: GET
 
   CreateRequestFn:
     Type: AWS::Serverless::Function
@@ -113,7 +147,12 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests, Method: POST } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /requests
+            Method: POST
 
   UpdateRequestFn:
     Type: AWS::Serverless::Function
@@ -124,7 +163,12 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
         - DynamoDBCrudPolicy: { TableName: !Ref BundlesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /requests/{id}, Method: PUT } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: "/requests/{id}"
+            Method: PUT
 
   # --- Places ---
   ListPlacesFn:
@@ -135,9 +179,14 @@ Resources:
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref PlacesTable }
       Events:
-        Api: { Type: HttpApi, Properties: { ApiId: !Ref Api, Path: /places, Method: GET } }
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /places
+            Method: GET
 
-  # --- Tables (on-demand per section 4.5) ---
+  # --- Tables ---
   BundlesTable:
     Type: AWS::DynamoDB::Table
     Properties:
