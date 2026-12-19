@@ -30,6 +30,7 @@ Resources:
         AllowOrigins: ["https://starkinterns-wmdxaws.amplify.app", "http://localhost:5173"]
         AllowMethods: ["GET", "POST", "PUT", "OPTIONS"]
         AllowHeaders: ["content-type", "authorization"]
+        AllowCredentials: true
 
   # --- Bundles ---
   ListBundlesFn:

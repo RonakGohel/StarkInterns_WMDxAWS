@@ -1,10 +1,17 @@
 // Tiny response/parsing helpers shared across handlers so every endpoint
 // returns the same shape (API Gateway HTTP API v2 payload format).
 
+const CORS_HEADERS = {
+  "Content-Type": "application/json",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
 export function ok(body, statusCode = 200) {
   return {
     statusCode,
-    headers: { "Content-Type": "application/json" },
+    headers: CORS_HEADERS,
     body: JSON.stringify(body),
   };
 }
@@ -12,7 +19,7 @@ export function ok(body, statusCode = 200) {
 export function err(statusCode, message, extra = {}) {
   return {
     statusCode,
-    headers: { "Content-Type": "application/json" },
+    headers: CORS_HEADERS,
     body: JSON.stringify({ error: message, ...extra }),
   };
 }
