@@ -27,7 +27,7 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: ["https://starkinterns-wmdxaws.amplify.app", "http://localhost:5173"]
+        AllowOrigins: ["https://starkinterns-wmdxaws.amplify.app", "http://localhost:5173", "http://localhost:3000"]
         AllowMethods: ["GET", "POST", "PUT", "OPTIONS"]
         AllowHeaders: ["content-type", "authorization"]
         AllowCredentials: true
