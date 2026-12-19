@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 export default function RolePicker({ onPick }) {
   const navigate = useNavigate();
   const pick = (role) => {
-    localStorage.setItem('manualRole', role);
     onPick(role);
     navigate(`/${role}`);
   };
